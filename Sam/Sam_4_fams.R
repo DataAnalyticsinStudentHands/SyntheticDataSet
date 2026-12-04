@@ -473,9 +473,11 @@ bg_hhSARETT[,("sex"):=fcase(spouse_partner_sex=="Male"&same_sex=="Opposite-sex u
 #In Texas, approximately 15% to 17% of family households with minor children have three or more children. Out of the roughly 3 million families with children statewide, this translates to an estimated 450,000 to 500,000 families
 
 #get hh_size_cnt
-bg_hhSARETT[,("hh_size_cnt"):=as.integer(substr(hh_size_7,1,1))] #+as.integer(1)] #adding 1 to get more matches and test against hh_size straight, get 1m more matches, but not in convincing ways
+#bg_hhSARETT[,("hh_size_cnt"):=as.integer(substr(hh_size_7,1,1))] #+as.integer(1)] #adding 1 to get more matches and test against hh_size straight, get 1m more matches, but not in convincing ways
+bg_hhSARETT[,("hh_size_cnt"):=fcase(as.integer(substr(hh_size_7,1,1))==7,as.integer(24),default = as.integer(substr(hh_size_7,1,1)))] 
 #table(bg_hhSARETT[,hh_size_cnt],bg_hhSARETT[,hh_size_7],useNA = "ifany") 
 bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(spouse_partner_ID),hh_size_cnt-as.integer(1),default = hh_size_cnt)]
+table(bg_hhSARETT[,hh_size_cnt],bg_hhSARETT[,hh_size_7],useNA = "ifany") 
 #2558 with zero, which is all folks in 1-person households where alone=="Not living alone" - so goes back to an earlier mismatch; have to fix in post...
 
 #table for percentages of re_code matching for spouse and hh
@@ -486,19 +488,24 @@ bg_SARE[age_num==5,("age_num_move_5y"):=sample(c(0,6,7,8,9),.N,replace = TRUE),b
 bg_SARE[,("age_num_5y"):=fcase(age_num_move_5y==0,as.integer(0),default = age_num)]
 #assign children - own_kids under 18 first 
 #under 6 same race
-bg_hhSARETT[kid_age_range_3=="Under 6 years only"&re_code_14==spouse_partner_re_code,("kid_match_id"):=
+bg_hhSARETT[hh_size_cnt>1&kid_age_range_3=="Under 6 years only"&re_code_14==spouse_partner_re_code,("kid_match_id"):=
               paste0(tract,re_code_14,as.character(100000+sample(1:.N))),
             by=.(tract,re_code_14)]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&is.na(race_2),("kid_match_id"):=
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
-bg_hhSARETT[kid_age_range_3=="Under 6 years only"&re_code_14==spouse_partner_re_code,
-            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match_id)]]
+bg_hhSARETT[hh_size_cnt>1&kid_age_range_3=="Under 6 years only"&re_code_14==spouse_partner_re_code,
+            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match_id)]] #have to change to household - match overshoots when I put text in
 #nrow(bg_hhSARETT[kid_age_range_3=="Under 6 years only"&re_code_14==spouse_partner_re_code]) #311400
 #nrow(bg_hhSARETT[!is.na(child_own_1_ID)]) #270998 
+table(bg_hhSARETT[,hh_size_cnt],bg_hhSARETT[,hh_size_7],useNA = "ifany") 
+
+#tests on hh_size_cnt!!
+
+
 ##under 6 different race - avoiding complexity of actually matching by race2, etc.
 bg_hhSARETT[kid_age_range_3=="Under 6 years only"&re_code_14!=spouse_partner_re_code&is.na(child_own_1_ID),
             ("kid_match1_id"):=
@@ -508,8 +515,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&!is.na(race_2),("kid
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years only"&re_code_14!=spouse_partner_re_code&is.na(child_own_1_ID),
-            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match1_id)]]
+            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match1_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match1_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="Under 6 years only"]) #624318
@@ -523,8 +530,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&!is.na(race_2),("kid
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years only"&is.na(spouse_partner_re_code)&is.na(child_own_1_ID),
-            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match2_id)]]
+            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match2_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match2_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="Under 6 years only"]) #624318
@@ -538,8 +545,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&is.na(race_2),("kid_mat
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"&re_code_14==spouse_partner_re_code&is.na(child_own_1_ID),
-            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match3_id)]]
+            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match3_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match3_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"&re_code_14==spouse_partner_re_code]) #361989
@@ -553,8 +560,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&!is.na(race_2),("kid_ma
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"&re_code_14!=spouse_partner_re_code&is.na(child_own_1_ID),
-            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match4_id)]]
+            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match4_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match4_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"]) #721066 (have to have at least twice as many)
@@ -568,8 +575,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18,("kid_match5_id"):=
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"&is.na(spouse_partner_re_code)&is.na(child_own_1_ID),
-            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match5_id)]]
+            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match5_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18,c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match5_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"]) #721066
@@ -584,8 +591,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&is.na(race
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="6 to 17 years only"&re_code_14==spouse_partner_re_code&is.na(child_own_1_ID),
-            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match6_id)]]
+            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match6_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match6_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="6 to 17 years only"&re_code_14==spouse_partner_re_code]) #910446
@@ -599,8 +606,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&!is.na(rac
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="6 to 17 years only"&re_code_14!=spouse_partner_re_code&is.na(child_own_1_ID),
-            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match7_id)]]
+            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match7_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match7_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="6 to 17 years only"]) #1915650
@@ -614,8 +621,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&!is.na(rac
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="6 to 17 years only"&is.na(spouse_partner_re_code)&is.na(child_own_1_ID),
-            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match8_id)]]
+            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match8_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match8_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="6 to 17 years only"]) #1915650
@@ -629,8 +636,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18,("kid_match8a_id"):=
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[is.na(child_own_1_ID)&str_detect(all_kid_18,"own"),
-            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match8a_id)]]
+            c("child_own_1_ID","child_own_1_sex","child_own_1_age","child_own_1_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match8a_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18,c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match8a_id)]]
 #nrow(bg_hhSARETT[!is.na(child_own_1_ID)]) #3625462 with re_code_14 
@@ -639,7 +646,9 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18,c("hh_ID","rent_own","h
 #
 bg_SARE[,("hh_role"):=fcase(hh_role=="In households","Own child",default = hh_role)]
 
-bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_own_1_ID),hh_size_cnt-as.integer(1),default = hh_size_cnt)] #want it to be >1, since 1 is the householder; getting some 0s, etc., but keep using as general guide
+table(bg_hhSARETT[,hh_size_cnt],bg_hhSARETT[,hh_size_7],useNA = "ifany")
+
+#bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_own_1_ID),hh_size_cnt-as.integer(1),default = hh_size_cnt)] #want it to be >1, since 1 is the householder; getting some 0s, etc., but keep using as general guide
 #got 790k at 0, which should be ok for single family kids
 #stepchild under 18 and hh over 34
 bg_hhSARETT[hh_size_cnt>1&family=="Family households"&as.integer(substr(age_range_9hh,1,2))>34,("kid_match8b_id"):=
@@ -649,8 +658,8 @@ bg_SARE[role=="Stepchild"&is.na(hh_ID)&age_num<18,("kid_match8b_id"):=
           paste0(tract,re_code_7,as.character(100000+sample(1:.N))),
         by=.(tract,re_code_7)]
 bg_hhSARETT[hh_size_cnt>1&family=="Family households"&as.integer(substr(age_range_9hh,1,2))>34,
-            c("child_step_ID","child_step_sex","child_step_age","child_step_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match8b_id)]]
+            c("child_step_ID","child_step_sex","child_step_age","child_step_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match8b_id)]]
 bg_SARE[role=="Stepchild"&is.na(hh_ID)&age_num<18,c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match8b_id)]]
 #nrow(bg_hhSARETT[!is.na(child_step_ID)]) #261069
@@ -664,15 +673,15 @@ bg_SARE[role=="Stepchild"&is.na(hh_ID),("kid_match8c_id"):=
           paste0(tract,re_code_7,as.character(100000+sample(1:.N))),
         by=.(tract,re_code_7)]
 bg_hhSARETT[is.na(child_step_ID)&hh_size_cnt>1&family=="Family households"&as.integer(substr(age_range_9hh,1,2))>64,
-            c("child_step_ID","child_step_sex","child_step_age","child_step_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match8c_id)]]
+            c("child_step_ID","child_step_sex","child_step_age","child_step_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match8c_id)]]
 bg_SARE[role=="Stepchild"&is.na(hh_ID),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match8c_id)]]
 #nrow(bg_hhSARETT[!is.na(child_step_ID)]) #322009
 bg_SARE[,("hh_role"):=fcase(hh_role=="In households","Stepchild",default = hh_role)]
 
 #get new hh_size_cnt
-bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_step_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
+#bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_step_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
 
 #grandkids for householders over 54
 bg_hhSARETT[hh_size_cnt>1&family=="Family households"&as.integer(substr(age_range_9hh,1,2))>54,
@@ -683,8 +692,8 @@ bg_SARE[role=="Grandchild"&is.na(hh_ID),("kid_match8d_id"):=
           paste0(tract,re_code_7,as.character(100000+sample(1:.N))),
         by=.(tract,re_code_7)]
 bg_hhSARETT[hh_size_cnt>1&family=="Family households"&as.integer(substr(age_range_9hh,1,2))>54,
-            c("child_grand_ID","child_grand_sex","child_grand_age","child_grand_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match8d_id)]]
+            c("child_grand_ID","child_grand_sex","child_grand_age","child_grand_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match8d_id)]]
 bg_SARE[role=="Grandchild"&is.na(hh_ID),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match8d_id)]]
 #nrow(bg_hhSARETT[!is.na(child_grand_ID)]) #719342 (879134 total grandkids)
@@ -697,15 +706,15 @@ bg_SARE[role=="Grandchild"&is.na(hh_ID),("kid_match8d1_id"):=
           paste0(tract,as.character(100000+sample(1:.N))),
         by=.(tract)]
 bg_hhSARETT[hh_size_cnt>1&family=="Family households"&as.integer(substr(age_range_9hh,1,2))>54&is.na(child_grand_ID),
-            c("child_grand_ID","child_grand_sex","child_grand_age","child_grand_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match8d1_id)]]
+            c("child_grand_ID","child_grand_sex","child_grand_age","child_grand_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match8d1_id)]]
 bg_SARE[role=="Grandchild"&is.na(hh_ID),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match8d1_id)]]
 #nrow(bg_hhSARETT[!is.na(child_grand_ID)]) #764404 (879134 total grandkids)
 
 bg_SARE[,("hh_role"):=fcase(hh_role=="In households","Grandchild",default = hh_role)]
 
-bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_grand_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
+#bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_grand_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
 
 #adopted
 bg_hhSARETT[hh_size_cnt>1&family=="Family households"&as.integer(substr(age_range_9hh,1,2))>24,
@@ -716,15 +725,15 @@ bg_SARE[role=="Adopted child"&is.na(hh_ID),("kid_match8e_id"):=
           paste0(tract,as.character(100000+sample(1:.N))),
         by=.(tract)]
 bg_hhSARETT[hh_size_cnt>1&family=="Family households"&as.integer(substr(age_range_9hh,1,2))>24,
-            c("child_adopted_ID","child_adopted_sex","child_adopted_age","child_adopted_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match8e_id)]]
+            c("child_adopted_ID","child_adopted_sex","child_adopted_age","child_adopted_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match8e_id)]]
 bg_SARE[role=="Adopted child"&is.na(hh_ID),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match8e_id)]]
 #nrow(bg_hhSARETT[!is.na(child_adopted_ID)]) #137438 (165881 total adopted kids)
 
 bg_SARE[,("hh_role"):=fcase(hh_role=="In households","Adopted child",default = hh_role)]
 
-bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_adopted_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
+#bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_adopted_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
 
 #foster
 bg_hhSARETT[hh_size_cnt>1&family=="Family households"&as.integer(substr(age_range_9hh,1,2))>24,
@@ -735,15 +744,15 @@ bg_SARE[role=="Foster child"&is.na(hh_ID),("kid_match8f_id"):=
           paste0(tract,as.character(100000+sample(1:.N))),
         by=.(tract)]
 bg_hhSARETT[hh_size_cnt>1&family=="Family households"&as.integer(substr(age_range_9hh,1,2))>24,
-            c("child_foster_ID","child_foster_sex","child_foster_age","child_foster_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match8f_id)]]
+            c("child_foster_ID","child_foster_sex","child_foster_age","child_foster_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match8f_id)]]
 bg_SARE[role=="Foster child"&is.na(hh_ID),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match8f_id)]]
 #nrow(bg_hhSARETT[!is.na(child_foster_ID)]) #23077 (23098 total foster kids)
 
 bg_SARE[,("hh_role"):=fcase(hh_role=="In households","Foster child",default = hh_role)]
 
-bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_foster_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
+#bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_foster_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
 
 #parent or parent-in-law
 bg_hhSARETT[hh_size_cnt>1&family=="Family households"&as.integer(substr(age_range_9hh,1,2))<64,
@@ -754,15 +763,15 @@ bg_SARE[str_detect(role,"Parent")&is.na(hh_ID),("kid_match8g_id"):=
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[hh_size_cnt>1&family=="Family households"&as.integer(substr(age_range_9hh,1,2))<64,
-            c("parent_ID","parent_sex","parent_age","parent_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match8g_id)]]
+            c("parent_ID","parent_sex","parent_age","parent_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match8g_id)]]
 bg_SARE[str_detect(role,"Parent")&is.na(hh_ID),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match8g_id)]]
 #nrow(bg_hhSARETT[!is.na(parent_ID)]) #291421 (410321 total parents and 104767 parents in law)
 
 bg_SARE[,("hh_role"):=fcase(hh_role=="In households","Parent",default = hh_role)]
 
-bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(parent_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
+#bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(parent_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
 
 ##for second child 
 ##for both under 6 and over, all same re_code_14
@@ -774,8 +783,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&is.na(race_2),("kid_mat
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"&re_code_14==spouse_partner_re_code&hh_size_cnt>1&!is.na(child_own_1_ID),
-            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match9_id)]]
+            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match9_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match9_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"&re_code_14==spouse_partner_re_code]) #362286
@@ -791,8 +800,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&!is.na(race_2),("kid_ma
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"&re_code_14!=spouse_partner_re_code&hh_size_cnt>1&
               !is.na(child_own_1_ID)&is.na(child_own_2_ID),
-            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match10_id)]]
+            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match10_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match10_id)]]
 #Under 6 years and 6 to 17 years, but no spouse_partner
@@ -806,8 +815,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&!is.na(race_2),("kid_ma
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"&is.na(spouse_partner_re_code)&hh_size_cnt>1&
               !is.na(child_own_1_ID)&is.na(child_own_2_ID),
-            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match11_id)]]
+            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match11_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match11_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"]) #721066
@@ -823,8 +832,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&is.na(race_2),("kid_
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years only"&re_code_14==spouse_partner_re_code&hh_size_cnt>1&
               !is.na(child_own_1_ID)&is.na(child_own_2_ID),
-            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match12_id)]]
+            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match12_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match12_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="Under 6 years only"&re_code_14==spouse_partner_re_code]) #311097
@@ -840,8 +849,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&!is.na(race_2),("kid
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years only"&re_code_14!=spouse_partner_re_code&hh_size_cnt>1&
               !is.na(child_own_1_ID)&is.na(child_own_2_ID),
-            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match13_id)]]
+            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match13_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match13_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="6 to 17 years only"]) #1915650
@@ -857,8 +866,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&!is.na(race_2),("kid
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years only"&is.na(spouse_partner_re_code)&hh_size_cnt>1&
               !is.na(child_own_1_ID)&is.na(child_own_2_ID),
-            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match14_id)]]
+            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match14_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match14_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="Under 6 years only"]) #624318
@@ -873,8 +882,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&is.na(race
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="6 to 17 years only"&re_code_14==spouse_partner_re_code&hh_size_cnt>1&
               !is.na(child_own_1_ID)&is.na(child_own_2_ID),
-            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match15_id)]]
+            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match15_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match15_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="6 to 17 years only"&re_code_14==spouse_partner_re_code]) #910863
@@ -890,8 +899,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&!is.na(rac
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="6 to 17 years only"&re_code_14!=spouse_partner_re_code&hh_size_cnt>1&
               !is.na(child_own_1_ID)&is.na(child_own_2_ID),
-            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match16_id)]]
+            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match16_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match16_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="6 to 17 years only"]) #1915650 (have to have at least twice as many)
@@ -907,8 +916,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&!is.na(rac
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="6 to 17 years only"&is.na(spouse_partner_re_code)&hh_size_cnt>1&
               !is.na(child_own_1_ID)&is.na(child_own_2_ID),
-            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match17_id)]]
+            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match17_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match17_id)]]
 #nrow(bg_hhSARETT[!is.na(child_own_2_ID)]) #598285
@@ -921,8 +930,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18,("kid_match17a_id"):=
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[!is.na(child_own_1_ID)&is.na(child_own_2_ID)&str_detect(all_kid_18,"own"),
-            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match17a_id)]]
+            c("child_own_2_ID","child_own_2_sex","child_own_2_age","child_own_2_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match17a_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18,c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match17a_id)]]
 #nrow(bg_hhSARETT[!is.na(child_own_2_ID)]) #1977867
@@ -931,8 +940,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18,c("hh_ID","rent_own","h
 
 bg_SARE[,("hh_role"):=fcase(hh_role=="In households","Own child",default = hh_role)]
 #get new hh_size_cnt
-bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_own_2_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
-
+#bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_own_2_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
+table(bg_hhSARETT[,hh_size_cnt],bg_hhSARETT[,hh_size_7],useNA = "ifany")
 
 #son or daughter-in-law
 bg_hhSARETT[hh_size_cnt>1&family=="Family households"&as.integer(substr(age_range_9hh,1,2))>54,
@@ -943,15 +952,15 @@ bg_SARE[str_detect(role,"daughter")&is.na(hh_ID),("kid_match28a_id"):=
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[hh_size_cnt>1&family=="Family households"&as.integer(substr(age_range_9hh,1,2))>54,
-            c("son_daughter_in_law_ID","son_daughter_in_law_sex","son_daughter_in_law_age","son_daughter_in_law_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match28a_id)]]
+            c("son_daughter_in_law_ID","son_daughter_in_law_sex","son_daughter_in_law_age","son_daughter_in_law_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match28a_id)]]
 bg_SARE[str_detect(role,"daughter")&is.na(hh_ID),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match28a_id)]]
 #nrow(bg_hhSARETT[!is.na(son_daughter_in_law_ID)]) #145695 (170778 total parents and 104767 parents in law)
 
 bg_SARE[,("hh_role"):=fcase(hh_role=="In households","Son or daughter-in-law",default = hh_role)]
 #get new hh_size_cnt
-bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(son_daughter_in_law_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
+#bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(son_daughter_in_law_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
 
 #Brother or sister
 bg_hhSARETT[hh_size_cnt>1&family=="Family households",
@@ -962,15 +971,15 @@ bg_SARE[str_detect(role,"sister")&is.na(hh_ID),("kid_match28b_id"):=
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[hh_size_cnt>1&family=="Family households",
-            c("sibling_ID","sibling_sex","sibling_age","sibling_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match28b_id)]]
+            c("sibling_ID","sibling_sex","sibling_age","sibling_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match28b_id)]]
 bg_SARE[str_detect(role,"sister")&is.na(hh_ID),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match28b_id)]]
 nrow(bg_hhSARETT[!is.na(sibling_ID)]) #250251 
 
 bg_SARE[,("hh_role"):=fcase(hh_role=="In households","Sibling",default = hh_role)]
 #get new hh_size_cnt
-bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(sibling_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
+#bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(sibling_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
 
 #Other relatives
 bg_hhSARETT[hh_size_cnt>1&family=="Family households",
@@ -981,15 +990,15 @@ bg_SARE[role=="Other relatives"&is.na(hh_ID),("kid_match28c_id"):=
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[hh_size_cnt>1&family=="Family households",
-            c("relatives_ID","relatives_sex","relatives_age","relatives_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match28c_id)]]
+            c("relatives_ID","relatives_sex","relatives_age","relatives_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match28c_id)]]
 bg_SARE[role=="Other relatives"&is.na(hh_ID),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match28c_id)]]
 nrow(bg_hhSARETT[!is.na(relatives_ID)]) #288621 
 
 bg_SARE[,("hh_role"):=fcase(hh_role=="In households","Other relatives",default = hh_role)]
 #get new hh_size_cnt
-bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(relatives_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
+#bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(relatives_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
 
 bg_hhSARETT[hh_size_cnt>1,
             ("kid_match28d_id"):=
@@ -999,15 +1008,15 @@ bg_SARE[role=="Other nonrelatives"&is.na(hh_ID),("kid_match28d_id"):=
           paste0(tract,as.character(100000+sample(1:.N))),
         by=.(tract)]
 bg_hhSARETT[hh_size_cnt>1,
-            c("nonrelatives_ID","nonrelatives_sex","nonrelatives_age","nonrelatives_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match28d_id)]]
+            c("nonrelatives_ID","nonrelatives_sex","nonrelatives_age","nonrelatives_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match28d_id)]]
 bg_SARE[role=="Other nonrelatives"&is.na(hh_ID),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match28d_id)]]
 nrow(bg_hhSARETT[!is.na(nonrelatives_ID)]) #497584
 
 bg_SARE[,("hh_role"):=fcase(hh_role=="In households","Other nonrelatives",default = hh_role)]
 #get new hh_size_cnt
-bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(nonrelatives_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
+#bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(nonrelatives_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
 
 ##for third own child 
 ##for both under 6 and over
@@ -1019,8 +1028,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&is.na(race_2),("kid_mat
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"&re_code_14==spouse_partner_re_code&hh_size_cnt>1&!is.na(child_own_2_ID),
-            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match18_id)]]
+            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match18_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match18_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"&re_code_14==spouse_partner_re_code]) #361579
@@ -1036,8 +1045,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&!is.na(race_2),("kid_ma
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"&re_code_14!=spouse_partner_re_code&hh_size_cnt>1&
               !is.na(child_own_2_ID)&is.na(child_own_3_ID),
-            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match19_id)]]
+            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match19_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match19_id)]]
 #Under 6 years and 6 to 17 years, but no spouse_partner #zero found!
@@ -1053,8 +1062,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&!is.na(race_2),("kid_ma
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"&is.na(spouse_partner_re_code)&hh_size_cnt>1&
               !is.na(child_own_2_ID)&is.na(child_own_3_ID),
-            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match20_id)]]
+            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match20_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match20_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"]) #720345
@@ -1070,8 +1079,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&is.na(race_2),("kid_
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years only"&re_code_14==spouse_partner_re_code&hh_size_cnt>1&
               !is.na(child_own_2_ID)&is.na(child_own_3_ID),
-            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match21_id)]]
+            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match21_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match21_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="Under 6 years only"&re_code_14==spouse_partner_re_code]) #311400
@@ -1087,8 +1096,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&!is.na(race_2),("kid
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years only"&re_code_14!=spouse_partner_re_code&hh_size_cnt>1&
               !is.na(child_own_2_ID)&is.na(child_own_3_ID),
-            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match22_id)]]
+            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match22_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match22_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="6 to 17 years only"]) #1915993
@@ -1104,8 +1113,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&!is.na(race_2),("kid
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years only"&is.na(spouse_partner_re_code)&hh_size_cnt>1&
               !is.na(child_own_2_ID)&is.na(child_own_3_ID),
-            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match23_id)]]
+            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match23_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match23_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="Under 6 years only"]) #624695
@@ -1120,8 +1129,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&is.na(race
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="6 to 17 years only"&re_code_14==spouse_partner_re_code&hh_size_cnt>1&
               !is.na(child_own_2_ID)&is.na(child_own_3_ID),
-            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match24_id)]]
+            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match24_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match24_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="6 to 17 years only"&re_code_14==spouse_partner_re_code]) #911344
@@ -1137,8 +1146,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&!is.na(rac
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="6 to 17 years only"&re_code_14!=spouse_partner_re_code&hh_size_cnt>1&
               !is.na(child_own_2_ID)&is.na(child_own_3_ID),
-            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match25_id)]]
+            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match25_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match25_id)]]
 #nrow(bg_hhSARETT[!is.na(child_own_3_ID)]) #45334
@@ -1153,8 +1162,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&!is.na(rac
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="6 to 17 years only"&is.na(spouse_partner_re_code)&hh_size_cnt>1&
               !is.na(child_own_2_ID)&is.na(child_own_3_ID),
-            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match26_id)]]
+            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match26_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match26_id)]]
 #nrow(bg_hhSARETT[!is.na(child_own_3_ID)]) #52035
@@ -1166,15 +1175,15 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18,("kid_match26a_id"):=
           paste0(tract,re_code_7,as.character(100000+sample(1:.N))),
         by=.(tract,re_code_7)]
 bg_hhSARETT[!is.na(child_own_2_ID)&all_kid_18!="No children under 18 years"&is.na(child_own_3_ID),
-            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match26a_id)]]
+            c("child_own_3_ID","child_own_3_sex","child_own_3_age","child_own_3_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match26a_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18,c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match26a_id)]]
 #nrow(bg_hhSARETT[!is.na(child_own_3_ID)]) #413092 - in line with online estimates for state of Texas 
 
 bg_SARE[,("hh_role"):=fcase(hh_role=="In households","Own child",default = hh_role)]
 #get new hh_size_cnt
-bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_own_3_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
+#bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_own_3_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
 
 #not own child living with hh
 bg_hhSARETT[all_kid_18!="No children under 18 years"&kid_age_range_3=="No own children under 18 years"&hh_size_cnt>1,
@@ -1185,13 +1194,13 @@ bg_SARE[!str_detect(role,"stitutional")&is.na(hh_ID)&age_num<18,("kid_match27a_i
           paste0(tract,as.character(100000+sample(1:.N))),
         by=.(tract)]
 bg_hhSARETT[all_kid_18!="No children under 18 years"&kid_age_range_3=="No own children under 18 years"&hh_size_cnt>1,
-            c("child_not_own_1_ID","child_not_own_1_sex","child_not_own_1_age","child_not_own_1_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match27a_id)]]
+            c("child_not_own_1_ID","child_not_own_1_sex","child_not_own_1_age","child_not_own_1_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match27a_id)]]
 bg_SARE[!str_detect(role,"stitutional")&is.na(hh_ID)&age_num<18,c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match27a_id)]]
 #nrow(bg_hhSARETT[!is.na(child_not_own_1_ID)]) #71575
 #get new hh_size_cnt
-bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_not_own_1_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
+#bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_not_own_1_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
 
 #second not own child living with hh
 bg_hhSARETT[!is.na(child_not_own_1_ID)&hh_size_cnt>1,
@@ -1202,8 +1211,8 @@ bg_SARE[!str_detect(role,"stitutional")&is.na(hh_ID)&age_num<18,("kid_match28_id
           paste0(tract,as.character(100000+sample(1:.N))),
         by=.(tract)]
 bg_hhSARETT[!is.na(child_not_own_1_ID)&hh_size_cnt>1,
-            c("child_not_own_2_ID","child_not_own_2_sex","child_not_own_2_age","child_not_own_2_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match28_id)]]
+            c("child_not_own_2_ID","child_not_own_2_sex","child_not_own_2_age","child_not_own_2_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match28_id)]]
 bg_SARE[!str_detect(role,"stitutional")&is.na(hh_ID)&age_num<18,c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match28_id)]]
 #nrow(bg_hhSARETT[!is.na(child_not_own_2_ID)]) #25355 #these numbers should be higher!
@@ -1211,7 +1220,7 @@ bg_SARE[!str_detect(role,"stitutional")&is.na(hh_ID)&age_num<18,c("hh_ID","rent_
 #table(bg_SARE[,hh_role],useNA = "ifany")
 bg_SARE[,("hh_role"):=fcase(hh_role=="In households","Child not own",default = hh_role)]
 #get new hh_size_cnt
-bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_not_own_2_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
+#bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_not_own_2_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
 
 ##for fourth child 
 #for both under 6 and over
@@ -1223,8 +1232,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&is.na(race_2),("kid_mat
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"&re_code_14==spouse_partner_re_code&hh_size_cnt>1&!is.na(child_own_3_ID),
-            c("child_own_4_ID","child_own_4_sex","child_own_4_age","child_own_4_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match30_id)]]
+            c("child_own_4_ID","child_own_4_sex","child_own_4_age","child_own_4_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match30_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match30_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"&re_code_14==spouse_partner_re_code]) #361292
@@ -1240,8 +1249,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&!is.na(race_2),("kid_ma
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"&re_code_14!=spouse_partner_re_code&hh_size_cnt>1&
               !is.na(child_own_3_ID)&is.na(child_own_4_ID),
-            c("child_own_4_ID","child_own_4_sex","child_own_4_age","child_own_4_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match31_id)]]
+            c("child_own_4_ID","child_own_4_sex","child_own_4_age","child_own_4_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match31_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match31_id)]]
 #Under 6 years and 6 to 17 years, but no spouse_partner
@@ -1255,8 +1264,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&!is.na(race_2),("kid_ma
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"&is.na(spouse_partner_re_code)&hh_size_cnt>1&
               !is.na(child_own_3_ID)&is.na(child_own_4_ID),
-            c("child_own_4_ID","child_own_4_sex","child_own_4_age","child_own_4_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match32_id)]]
+            c("child_own_4_ID","child_own_4_sex","child_own_4_age","child_own_4_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match32_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num<18&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match32_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="Under 6 years and 6 to 17 years"]) #720345
@@ -1272,8 +1281,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&is.na(race_2),("kid_
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years only"&re_code_14==spouse_partner_re_code&hh_size_cnt>1&
               !is.na(child_own_3_ID)&is.na(child_own_4_ID),
-            c("child_own_4_ID","child_own_4_sex","child_own_4_age","child_own_4_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match33_id)]]
+            c("child_own_4_ID","child_own_4_sex","child_own_4_age","child_own_4_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match33_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match33_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="Under 6 years only"&re_code_14==spouse_partner_re_code]) #311400
@@ -1289,8 +1298,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&!is.na(race_2),("kid
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years only"&re_code_14!=spouse_partner_re_code&hh_size_cnt>1&
               !is.na(child_own_3_ID)&is.na(child_own_4_ID),
-            c("child_own_4_ID","child_own_4_sex","child_own_4_age","child_own_4_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match34_id)]]
+            c("child_own_4_ID","child_own_4_sex","child_own_4_age","child_own_4_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match34_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match34_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="6 to 17 years only"]) #1915993
@@ -1306,8 +1315,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&!is.na(race_2),("kid
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="Under 6 years only"&is.na(spouse_partner_re_code)&hh_size_cnt>1&
               !is.na(child_own_3_ID)&is.na(child_own_4_ID),
-            c("child_own_4_ID","child_own_4_sex","child_own_4_age","child_own_4_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match35_id)]]
+            c("child_own_4_ID","child_own_4_sex","child_own_4_age","child_own_4_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match35_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y==0&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match35_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="Under 6 years only"]) #624695
@@ -1322,8 +1331,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&is.na(race
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="6 to 17 years only"&re_code_14==spouse_partner_re_code&hh_size_cnt>1&
               !is.na(child_own_3_ID)&is.na(child_own_4_ID),
-            c("child_own_4_ID","child_own_4_sex","child_own_4_age","child_own_4_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match36_id)]]
+            c("child_own_4_ID","child_own_4_sex","child_own_4_age","child_own_4_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match36_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match36_id)]]
 #nrow(bg_hhSARETT[kid_age_range_3=="6 to 17 years only"&re_code_14==spouse_partner_re_code]) #911344
@@ -1339,8 +1348,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&!is.na(rac
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="6 to 17 years only"&re_code_14!=spouse_partner_re_code&hh_size_cnt>1&
               !is.na(child_own_3_ID)&is.na(child_own_4_ID),
-            c("child_own_4_ID","child_own_4_sex","child_own_4_age","child_own_4_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match37_id)]]
+            c("child_own_4_ID","child_own_4_sex","child_own_4_age","child_own_4_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match37_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match37_id)]]
 #nrow(bg_hhSARETT[!is.na(child_own_4_ID)]) #791
@@ -1355,14 +1364,14 @@ bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&!is.na(rac
         by=.(tract,re_code)]
 bg_hhSARETT[kid_age_range_3=="6 to 17 years only"&is.na(spouse_partner_re_code)&hh_size_cnt>1&
               !is.na(child_own_3_ID)&is.na(child_own_4_ID),
-            c("child_own_4_ID","child_own_4_sex","child_own_4_age","child_own_4_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match38_id)]]
+            c("child_own_4_ID","child_own_4_sex","child_own_4_age","child_own_4_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match38_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID)&age_num_5y>0&age_num<18&!is.na(race_2),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match38_id)]]
 #nrow(bg_hhSARETT[!is.na(child_own_4_ID)]) #1634
 
 #get new hh_size_cnt
-bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_own_4_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
+#bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_own_4_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
 
 #add older biological children, child_1
 bg_hhSARETT[hh_size_cnt>1&as.integer(substr(age_range_9hh,1,2))>54&family=="Family households",
@@ -1373,13 +1382,13 @@ bg_SARE[role=="Biological child"&is.na(hh_ID),("kid_match39a_id"):=
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[hh_size_cnt>1&as.integer(substr(age_range_9hh,1,2))>54&family=="Family households",
-            c("child_own_add_ID","child_own_add_sex","child_own_add_age","child_own_add_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match39a_id)]]
+            c("child_own_add_ID","child_own_add_sex","child_own_add_age","child_own_add_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match39a_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match39a_id)]]
 #nrow(bg_hhSARETT[!is.na(child_own_add_ID)]) #769319
 #get new hh_size_cnt
-bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_own_add_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
+#bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_own_add_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
 
 #and again
 bg_hhSARETT[hh_size_cnt>1&as.integer(substr(age_range_9hh,1,2))>54&family=="Family households",
@@ -1390,8 +1399,8 @@ bg_SARE[role=="Biological child"&is.na(hh_ID),("kid_match39b_id"):=
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[hh_size_cnt>1&as.integer(substr(age_range_9hh,1,2))>54&family=="Family households",
-            c("child_own_add_1_ID","child_own_add_1_sex","child_own_add_1_age","child_own_add_1_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match39b_id)]]
+            c("child_own_add_1_ID","child_own_add_1_sex","child_own_add_1_age","child_own_add_1_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match39b_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match39b_id)]]
 #and with re_code_7 and younger parents
@@ -1403,13 +1412,13 @@ bg_SARE[role=="Biological child"&is.na(hh_ID),("kid_match39c_id"):=
           paste0(tract,re_code_7,as.character(100000+sample(1:.N))),
         by=.(tract,re_code_7)]
 bg_hhSARETT[hh_size_cnt>1&as.integer(substr(age_range_9hh,1,2))>44&family=="Family households",
-            c("child_own_add_2_ID","child_own_add_2_sex","child_own_add_2_age","child_own_add_2_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match39c_id)]]
+            c("child_own_add_2_ID","child_own_add_2_sex","child_own_add_2_age","child_own_add_2_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match39c_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match39c_id)]]
 
 #get new hh_size_cnt
-bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_own_add_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
+#bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_own_add_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
 #without re_code
 bg_hhSARETT[hh_size_cnt>1&as.integer(substr(age_range_9hh,1,2))>54&family=="Family households",
             ("kid_match39d_id"):=
@@ -1419,20 +1428,20 @@ bg_SARE[role=="Biological child"&is.na(hh_ID),("kid_match39d_id"):=
           paste0(tract,as.character(100000+sample(1:.N))),
         by=.(tract)]
 bg_hhSARETT[hh_size_cnt>1&as.integer(substr(age_range_9hh,1,2))>54&family=="Family households",
-            c("child_own_add_3_ID","child_own_add_3_sex","child_own_add_3_age","child_own_add_3_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match39d_id)]]
+            c("child_own_add_3_ID","child_own_add_3_sex","child_own_add_3_age","child_own_add_3_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match39d_id)]]
 bg_SARE[role=="Biological child"&is.na(hh_ID),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match39d_id)]]
 nrow(bg_hhSARETT[!is.na(child_own_add_3_ID)])
 
 bg_SARE[,("hh_role"):=fcase(hh_role=="In households","Own child",default = hh_role)]
 
-bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_own_add_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
+#bg_hhSARETT[,("hh_size_cnt"):=fcase(!is.na(child_own_add_ID),as.integer(hh_size_cnt)-as.integer(1),default = as.integer(hh_size_cnt))]
 
 #NEED TO DISTRIBUTE EXTRA HOUSEHOLDERs
 #table(bg_SARE[is.na(hh_role),role])
 
-#and for householders
+#and for all householders to become other_relatives - overmatches with 708k too many
 bg_hhSARETT[hh_size_cnt>1&family=="Family households",
             ("kid_match28f_id"):=
               paste0(tract,re_code_14,as.character(100000+sample(1:.N))),
@@ -1441,8 +1450,8 @@ bg_SARE[role=="Householder"&is.na(hh_ID),("kid_match28f_id"):=
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[hh_size_cnt>1&family=="Family households",
-            c("relatives_ID","relatives_sex","relatives_age","relatives_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match28f_id)]]
+            c("relatives_ID","relatives_sex","relatives_age","relatives_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match28f_id)]]
 bg_SARE[role=="Householder"&is.na(hh_ID),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match28f_id)]]
 
@@ -1458,8 +1467,8 @@ bg_SARE[role=="Householder"&is.na(hh_ID),("kid_match28e_id"):=
           paste0(tract,as.character(100000+sample(1:.N))),
         by=.(tract)]
 bg_hhSARETT[hh_size_cnt>1,
-            c("nonrelatives_ID","nonrelatives_sex","nonrelatives_age","nonrelatives_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match28e_id)]]
+            c("nonrelatives_ID","nonrelatives_sex","nonrelatives_age","nonrelatives_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match28e_id)]]
 bg_SARE[role=="Householder"&is.na(hh_ID),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match28e_id)]]
 nrow(bg_hhSARETT[!is.na(nonrelatives_ID)]) #344885
@@ -1474,13 +1483,14 @@ bg_SARE[role=="Householder"&is.na(hh_ID),("kid_match28g_id"):=
           paste0(tract,re_code,as.character(100000+sample(1:.N))),
         by=.(tract,re_code)]
 bg_hhSARETT[hh_size_cnt>1&family=="Family households",
-            c("sibling_ID","sibling_sex","sibling_age","sibling_re_code","bg_role"):=
-              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role)),on=.(kid_match28g_id)]]
+            c("sibling_ID","sibling_sex","sibling_age","sibling_re_code","bg_role","hh_size_cnt"):=
+              bg_SARE[.SD,c(list(ind_ID),list(sex),list(age_num),list(re_code),list(role),list(hh_size_cnt-1)),on=.(kid_match28g_id)]]
 bg_SARE[role=="Householder"&is.na(hh_ID),c("hh_ID","rent_own","hh_role"):=
           bg_hhSARETT[.SD,c(list(hh_ID),list(rent_own),list(household)),on=.(kid_match28g_id)]]
 nrow(bg_hhSARETT[!is.na(sibling_ID)]) #150201 
 bg_SARE[,("hh_role"):=fcase(hh_role=="In households","Sibling",default = hh_role)]
 
+table(bg_hhSARETT[,hh_size_cnt],bg_hhSARETT[,hh_size_7],useNA = "ifany")
 #string detect for "-" on role &is.na(hh_ID)
 #9% still not matching
 
@@ -1489,6 +1499,7 @@ bg_SARE[,("hh_role"):=fcase(hh_role=="In households","Sibling",default = hh_role
 
 #Why are there 210284 NA for role in bg_SARE? nrow(bg_SARE[,role],useNA="ifany")
 
+#see how many hh_size left in bg_hhSARETT
 
 #add GQ to bg_hhSARETT
 bg_hhSARETT[,("age_num"):=fcase(is.na(age_range),as.integer(str_sub(age_range_9hh,start=1,end=2)),
